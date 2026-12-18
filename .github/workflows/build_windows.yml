@@ -1,0 +1,44 @@
+name: Build Windows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - name: Checkout upstream application source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.3'
+          channel: stable
+          cache: true
+      - name: Enable Windows desktop
+        run: flutter config --enable-windows-desktop
+      - name: Restore packages
+        working-directory: simple_live_app
+        run: flutter pub get
+      - name: Build Windows release
+        working-directory: simple_live_app
+        run: flutter build windows --release
+      - name: Include license and source revision
+        shell: pwsh
+        run: |
+          $bundle = 'simple_live_app/build/windows/x64/runner/Release'
+          Copy-Item LICENSE "$bundle/LICENSE.txt"
+          git rev-parse HEAD | Set-Content "$bundle/SOURCE_REVISION.txt"
+      - name: Upload Windows portable package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Simple-Live-Windows-x64
+          path: simple_live_app/build/windows/x64/runner/Release/
+          if-no-files-found: error
+          retention-days: 30
